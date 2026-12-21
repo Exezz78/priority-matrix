@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Priority Matrix – Pairwise Project Ranking</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #6b7280;
+    --line: #e3e6eb;
+    --accent: #3b5bdb;
+    --accent-soft: #edf1ff;
+    --red: #c92a2a;
+    --warn-bg: #fff6e0;
+    --warn-line: #f0c36d;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .header-inner {
+    max-width: 1100px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; gap: 24px;
+  }
+  .logo { font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+  .logo span { color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    border: 0; background: transparent; padding: 8px 14px; border-radius: 8px;
+    font: inherit; font-size: 14px; color: var(--muted); cursor: pointer;
+  }
+  nav button:hover { background: var(--bg); color: var(--text); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav .badge {
+    display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px;
+    border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; text-align: center;
+  }
+  .header-tools { margin-left: auto; display: flex; gap: 8px; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px;
+  }
+  .btn {
+    font: inherit; font-size: 14px; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  .btn:hover { border-color: #c5cad3; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #304dc4; }
+  .btn.danger { color: var(--red); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Projects */
+  .add-form { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; margin-bottom: 20px; }
+  input[type=text] {
+    font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--line);
+    border-radius: 8px; width: 100%; background: #fff; color: var(--text);
+  }
+  input[type=text]:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .stats { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .stat {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 16px; min-width: 150px;
+  }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .project-list { list-style: none; margin: 0; padding: 0; }
+  .project-item {
+    display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: center;
+    padding: 12px 4px; border-bottom: 1px solid var(--line);
+  }
+  .project-item:last-child { border-bottom: 0; }
+  .letter {
+    width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px;
+  }
+  .project-item.paused .letter { background: var(--bg); color: var(--muted); }
+  .project-item.paused .pname { color: var(--muted); }
+  .pname { font-weight: 600; }
+  .pdesc { color: var(--muted); font-size: 13px; }
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: #eef0f3;
+    color: var(--muted); margin-left: 8px; vertical-align: 2px;
+  }
+  .actions { display: flex; gap: 6px; }
+  .edit-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+
+  .warn {
+    background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 20px; font-size: 14px;
+  }
+
+  /* Compare */
+  .progress-wrap { margin-bottom: 26px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .progress { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); transition: width .25s; }
+  .question { text-align: center; font-size: 22px; font-weight: 700; margin: 6px 0 22px; }
+  .duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: stretch; }
+  .choice {
+    background: var(--card); border: 2px solid var(--line); border-radius: 16px;
+    padding: 32px 26px; cursor: pointer; text-align: left; font: inherit; color: inherit;
+    min-height: 180px; display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .15s, transform .1s, box-shadow .15s;
+  }
+  .choice:hover { border-color: var(--accent); box-shadow: 0 6px 20px rgba(59,91,219,.12); }
+  .choice:active { transform: scale(.99); }
+  .choice .letter { margin-bottom: 4px; }
+  .choice .cname { font-size: 20px; font-weight: 700; }
+  .choice .cdesc { color: var(--muted); font-size: 14px; }
+  .choice .key { margin-top: auto; font-size: 12px; color: var(--muted); }
+  kbd {
+    font-family: inherit; font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 4px; padding: 1px 5px; background: var(--bg);
+  }
+  .vs { align-self: center; font-weight: 700; color: var(--muted); font-size: 14px; }
+  .compare-tools { display: flex; justify-content: center; gap: 10px; margin-top: 26px; }
+  .done { text-align: center; padding: 40px 20px; }
+  .done h2 { margin: 0 0 8px; }
+
+  /* Results */
+  .results-tools { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; user-select: none; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .ranking { list-style: none; margin: 0; padding: 0; }
+  .rank-row {
+    display: grid; grid-template-columns: 56px 1fr 220px 64px; gap: 16px; align-items: center;
+    padding: 12px 4px; border-bottom: 1px solid var(--line);
+  }
+  .rank-row:last-child { border-bottom: 0; }
+  .rank-num { font-size: 22px; font-weight: 700; color: var(--accent); text-align: center; }
+  .rank-num.tie::after { content: "="; font-size: 14px; margin-left: 2px; color: var(--muted); }
+  .bar { height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 5px; }
+  .wins { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .wins small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .print-head { display: none; }
+
+  /* Bullet journal view */
+  .journal {
+    margin-top: 24px; padding: 32px 36px;
+    background-color: #fbfbfa;
+    background-image: radial-gradient(#c9ccd1 1px, transparent 1.2px);
+    background-size: 18px 18px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive;
+    color: #333;
+    overflow-x: auto;
+  }
+  .journal h3 {
+    font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive;
+    font-weight: 400; font-size: 30px; margin: 0 0 20px;
+  }
+  .jgrid { border-collapse: collapse; }
+  .jgrid td {
+    width: 34px; height: 34px; min-width: 34px; text-align: center; vertical-align: middle;
+    border: 1.5px solid #222; font-size: 16px; color: #555; background: rgba(255,255,255,.6);
+  }
+  .jgrid td.diag, .jgrid td.red { color: var(--red); font-weight: 600; }
+  .jgrid td.blank { border: 0; background: transparent; }
+  .jgrid td.label {
+    border: 0; background: transparent; text-align: left; padding-left: 10px;
+    color: #888; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; white-space: nowrap;
+  }
+  .jgrid td.pending { color: #ccc; }
+  .jgrid td.totals {
+    color: var(--red); text-transform: uppercase; letter-spacing: .04em; padding: 0 14px;
+    width: auto; white-space: nowrap;
+  }
+  .jlist {
+    margin-top: 28px; columns: 2; column-gap: 40px; list-style: none; padding: 0;
+  }
+  .jlist li {
+    break-inside: avoid; margin-bottom: 12px; text-transform: uppercase; letter-spacing: .05em;
+    color: #666; display: flex; align-items: center; gap: 10px; font-size: 15px;
+  }
+  .jlist .dot {
+    flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff;
+    font-size: 11px; display: grid; place-items: center; font-family: system-ui, sans-serif; font-weight: 700;
+  }
+
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    .add-form, .edit-row { grid-template-columns: 1fr; }
+    .duel { grid-template-columns: 1fr; }
+    .rank-row { grid-template-columns: 44px 1fr 60px; }
+    .rank-row .bar { display: none; }
+  }
+
+  @media print {
+    @page { margin: 16mm; }
+    body { background: #fff; }
+    header, .no-print, .toast { display: none !important; }
+    main { padding: 0; max-width: none; }
+    .view { display: none !important; }
+    #view-results { display: block !important; }
+    .print-head { display: block; margin-bottom: 18px; }
+    .card { border: 0; padding: 0; }
+    .rank-row { break-inside: avoid; }
+    .bar, .bar > div, .jlist .dot, .journal {
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .journal { break-before: page; border: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">Priority<span>Matrix</span></div>
+    <nav>
+      <button data-view="projects" class="active">Projects</button>
+      <button data-view="compare">Compare<span class="badge hidden" id="pendingBadge">0</span></button>
+      <button data-view="results">Results</button>
+    </nav>
+    <div class="header-tools">
+      <button class="btn small" id="exportJson" title="Save all data as a JSON file">Backup</button>
+      <button class="btn small" id="importJsonBtn" title="Load data from a JSON backup">Restore</button>
+      <input type="file" id="importJson" accept="application/json,.json" class="hidden">
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- PROJECTS -->
+  <section class="view" id="view-projects">
+    <h1>Projects</h1>
+    <p class="sub">Add the projects you want to prioritize. Paused projects keep their votes but are left out of comparisons and results.</p>
+
+    <form class="add-form" id="addForm" autocomplete="off">
+      <input type="text" id="newName" placeholder="Project name" maxlength="80" required>
+      <input type="text" id="newDesc" placeholder="Short description (optional)" maxlength="200">
+      <button class="btn primary" type="submit">Add project</button>
+    </form>
+
+    <div class="stats" id="stats"></div>
+    <div id="warnProjects"></div>
+
+    <div class="card">
+      <ul class="project-list" id="projectList"></ul>
+    </div>
+  </section>
+
+  <!-- COMPARE -->
+  <section class="view hidden" id="view-compare">
+    <h1>Compare</h1>
+    <p class="sub">Pick the more important project. Every pair is asked exactly once, in random order.</p>
+    <div id="warnCompare"></div>
+    <div id="compareBody"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="view hidden" id="view-results">
+    <div class="print-head">
+      <h1>Project Priorities</h1>
+      <p class="sub" id="printDate"></p>
+    </div>
+    <div class="no-print">
+      <h1>Results</h1>
+      <p class="sub">Ranking by number of wins. Projects with equal wins share a place.</p>
+    </div>
+    <div class="results-tools no-print">
+      <label class="toggle"><input type="checkbox" id="showJournal"> Show bullet journal matrix</label>
+      <span style="flex:1"></span>
+      <button class="btn" id="resetVotes">Reset all votes</button>
+      <button class="btn primary" id="exportPdf">Export as PDF</button>
+    </div>
+    <div id="resultsBody"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORE_KEY = 'priorityMatrix.v1';
+
+  // ---------- State ----------
+  let state = load();
+  let queue = null;      // shuffled pending pairs for this session: [{a, b}] (a = left, b = right)
+  let current = null;    // current pair
+  let editingId = null;
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && Array.isArray(s.projects)) {
+        return { projects: s.projects, votes: s.votes || {}, history: s.history || [], showJournal: !!s.showJournal };
+      }
+    } catch (e) {}
+    return { projects: [], votes: {}, history: [], showJournal: false };
+  }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const pairKey = (x, y) => x < y ? x + '|' + y : y + '|' + x;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const byId = id => state.projects.find(p => p.id === id);
+
+  function letterFor(i) {
+    let s = '';
+    i++;
+    while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  const active = () => state.projects.filter(p => !p.paused);
+  function letters() {
+    const map = {};
+    active().forEach((p, i) => map[p.id] = letterFor(i));
+    return map;
+  }
+
+  function allPairs() {
+    const a = active(), pairs = [];
+    for (let i = 0; i < a.length; i++)
+      for (let j = i + 1; j < a.length; j++) pairs.push([a[i].id, a[j].id]);
+    return pairs;
+  }
+  function pendingPairs() { return allPairs().filter(([x, y]) => !state.votes[pairKey(x, y)]); }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+  function buildQueue() {
+    queue = shuffle(pendingPairs().map(([x, y]) => Math.random() < .5 ? { a: x, b: y } : { a: y, b: x }));
+    current = null;
+  }
+  function isPairValid(p) {
+    if (!p) return false;
+    const A = byId(p.a), B = byId(p.b);
+    return A && B && !A.paused && !B.paused && !state.votes[pairKey(p.a, p.b)];
+  }
+  function nextPair() {
+    if (!queue) buildQueue();
+    if (isPairValid(current)) return current;
+    while (queue.length) {
+      const p = queue.shift();
+      if (isPairValid(p)) return (current = p);
+    }
+    // Queue exhausted but maybe new pairs exist (e.g. after restore)
+    if (pendingPairs().length) { buildQueue(); return nextPair(); }
+    return (current = null);
+  }
+  function invalidateQueue() { queue = null; current = null; }
+
+  // ---------- Ranking ----------
+  function computeRanking() {
+    const a = active();
+    const wins = {}, played = {};
+    a.forEach(p => { wins[p.id] = 0; played[p.id] = 0; });
+    allPairs().forEach(([x, y]) => {
+      const w = state.votes[pairKey(x, y)];
+      if (w) { wins[w]++; played[x]++; played[y]++; }
+    });
+    const rows = a.map(p => ({ p, wins: wins[p.id], played: played[p.id] }));
+    rows.sort((r1, r2) => r2.wins - r1.wins);
+    rows.forEach(r => {
+      r.rank = 1 + rows.filter(o => o.wins > r.wins).length;
+      r.tie = rows.filter(o => o.wins === r.wins).length > 1;
+    });
+    return rows;
+  }
+
+  // ---------- Rendering ----------
+  const $ = sel => document.querySelector(sel);
+  let view = 'projects';
+
+  function show(v) {
+    view = v;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    document.querySelectorAll('.view').forEach(s => s.classList.toggle('hidden', s.id !== 'view-' + v));
+    render();
+  }
+
+  function warningHtml(total) {
+    if (total <= 50) return '';
+    return `<div class="warn"><b>Heads up:</b> ${active().length} active projects mean <b>${total} comparisons</b>. ` +
+      `Consider pausing less relevant projects to keep it manageable.</div>`;
+  }
+
+  function render() {
+    const total = allPairs().length;
+    const pending = pendingPairs().length;
+    const badge = $('#pendingBadge');
+    badge.textContent = pending;
+    badge.classList.toggle('hidden', pending === 0);
+
+    if (view === 'projects') renderProjects(total, pending);
+    if (view === 'compare') renderCompare(total, pending);
+    if (view === 'results') renderResults(total, pending);
+  }
+
+  function renderProjects(total, pending) {
+    const a = active().length, paused = state.projects.length - a;
+    $('#stats').innerHTML = `
+      <div class="stat"><b>${a}</b><span>active projects</span></div>
+      <div class="stat"><b>${paused}</b><span>paused</span></div>
+      <div class="stat"><b>${total}</b><span>comparisons in total</span></div>
+      <div class="stat"><b>${total - pending}</b><span>already decided</span></div>`;
+    $('#warnProjects').innerHTML = warningHtml(total);
+
+    const L = letters();
+    const list = $('#projectList');
+    if (!state.projects.length) {
+      list.innerHTML = '<li class="empty">No projects yet. Add your first one above.</li>';
+      return;
+    }
+    list.innerHTML = state.projects.map(p => {
+      if (p.id === editingId) {
+        return `<li class="project-item" data-id="${p.id}">
+          <div class="letter">${L[p.id] || '–'}</div>
+          <div class="edit-row">
+            <input type="text" class="edit-name" value="${esc(p.name)}" maxlength="80">
+            <input type="text" class="edit-desc" value="${esc(p.desc || '')}" maxlength="200" placeholder="Short description">
+          </div>
+          <div class="actions">
+            <button class="btn small primary" data-act="save">Save</button>
+            <button class="btn small" data-act="cancel">Cancel</button>
+          </div></li>`;
+      }
+      return `<li class="project-item ${p.paused ? 'paused' : ''}" data-id="${p.id}">
+        <div class="letter">${L[p.id] || '–'}</div>
+        <div>
+          <div class="pname">${esc(p.name)}${p.paused ? '<span class="tag">Paused</span>' : ''}</div>
+          ${p.desc ? `<div class="pdesc">${esc(p.desc)}</div>` : ''}
+        </div>
+        <div class="actions">
+          <button class="btn small" data-act="toggle">${p.paused ? 'Resume' : 'Pause'}</button>
+          <button class="btn small" data-act="edit">Edit</button>
+          <button class="btn small danger" data-act="delete">Delete</button>
+        </div></li>`;
+    }).join('');
+    const nameInput = list.querySelector('.edit-name');
+    if (nameInput) nameInput.focus();
+  }
+
+  function renderCompare(total, pending) {
+    $('#warnCompare').innerHTML = warningHtml(total);
+    const body = $('#compareBody');
+    if (active().length < 2) {
+      body.innerHTML = `<div class="card done"><h2>Not enough projects</h2>
+        <p class="sub">You need at least two active projects to compare.</p>
+        <button class="btn primary" data-goto="projects">Go to projects</button></div>`;
+      return;
+    }
+    const pair = nextPair();
+    const doneCount = total - pending;
+    const pct = total ? Math.round(doneCount / total * 100) : 0;
+    const progress = `<div class="progress-wrap">
+      <div class="progress-label"><span>${doneCount} of ${total} comparisons</span><span>${pct}%</span></div>
+      <div class="progress"><div style="width:${pct}%"></div></div></div>`;
+
+    if (!pair) {
+      body.innerHTML = progress + `<div class="card done"><h2>All comparisons done 🎉</h2>
+        <p class="sub">Every pair has been decided. Have a look at your ranking.</p>
+        <div class="compare-tools" style="margin-top:0">
+          <button class="btn" id="undoBtn" ${state.history.length ? '' : 'disabled'}>Undo last vote</button>
+          <button class="btn primary" data-goto="results">See results</button>
+        </div></div>`;
+      return;
+    }
+    const L = letters();
+    const card = (id, side, key) => {
+      const p = byId(id);
+      return `<button class="choice" data-pick="${id}" data-side="${side}">
+        <div class="letter">${L[id]}</div>
+        <div class="cname">${esc(p.name)}</div>
+        ${p.desc ? `<div class="cdesc">${esc(p.desc)}</div>` : ''}
+        <div class="key">Press <kbd>${key}</kbd></div></button>`;
+    };
+    body.innerHTML = progress +
+      `<div class="question">Which is more important?</div>
+       <div class="duel">${card(pair.a, 'left', '←')}<div class="vs">VS</div>${card(pair.b, 'right', '→')}</div>
+       <div class="compare-tools">
+         <button class="btn" id="undoBtn" ${state.history.length ? '' : 'disabled'}>Undo last vote <kbd>Backspace</kbd></button>
+       </div>`;
+  }
+
+  function renderResults(total, pending) {
+    const body = $('#resultsBody');
+    $('#showJournal').checked = state.showJournal;
+    $('#printDate').textContent = 'Created ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) +
+      ` · ${active().length} projects · ${total} comparisons`;
+
+    if (active().length < 2) {
+      body.innerHTML = `<div class="card done"><h2>No results yet</h2>
+        <p class="sub">Add at least two active projects and compare them.</p>
+        <button class="btn primary" data-goto="projects">Go to projects</button></div>`;
+      return;
+    }
+    const rows = computeRanking();
+    const maxWins = Math.max(1, active().length - 1);
+    let html = '';
+    if (pending) {
+      html += `<div class="warn no-print">${pending} of ${total} comparisons are still open, so this ranking is preliminary.
+        <button class="btn small" data-goto="compare" style="margin-left:8px">Continue comparing</button></div>`;
+    }
+    html += `<div class="card"><ol class="ranking">` + rows.map(r => `
+      <li class="rank-row">
+        <div class="rank-num ${r.tie ? 'tie' : ''}">${r.rank}</div>
+        <div><div class="pname">${esc(r.p.name)}</div>${r.p.desc ? `<div class="pdesc">${esc(r.p.desc)}</div>` : ''}</div>
+        <div class="bar"><div style="width:${r.wins / maxWins * 100}%"></div></div>
+        <div class="wins">${r.wins}<small>${r.wins === 1 ? 'win' : 'wins'}</small></div>
+      </li>`).join('') + `</ol></div>`;
+
+    if (state.showJournal) html += journalHtml(rows);
+    body.innerHTML = html;
+  }
+
+  function journalHtml(rows) {
+    const a = active(), L = letters(), n = a.length;
+    const wins = {};
+    rows.forEach(r => wins[r.p.id] = r.wins);
+    let t = '<table class="jgrid">';
+    for (let i = 0; i < n; i++) {
+      t += '<tr>';
+      for (let j = 0; j < i; j++) {
+        const w = state.votes[pairKey(a[i].id, a[j].id)];
+        t += w ? `<td>${L[w]}</td>` : `<td class="pending">·</td>`;
+      }
+      t += `<td class="diag">${L[a[i].id]}</td>`;
+      t += `<td class="label" colspan="${n - i + 1}">${esc(a[i].name)}</td>`;
+      t += '</tr>';
+    }
+    t += '<tr>' + a.map(p => `<td class="red">${L[p.id]}</td>`).join('') + '<td class="blank"></td></tr>';
+    t += '<tr>' + a.map(p => `<td>${wins[p.id]}</td>`).join('') + '<td class="totals">Totals</td></tr>';
+    t += '</table>';
+
+    const list = '<ol class="jlist">' + rows.map(r =>
+      `<li><span class="dot">${r.rank}</span>${esc(r.p.name)}</li>`).join('') + '</ol>';
+    return `<div class="journal"><h3>Prioritisation matrix</h3>${t}${list}</div>`;
+  }
+
+  // ---------- Actions ----------
+  function vote(winnerId) {
+    if (!current) return;
+    const key = pairKey(current.a, current.b);
+    state.votes[key] = winnerId;
+    state.history.push(key);
+    current = null;
+    save();
+    render();
+  }
+
+  function undo() {
+    while (state.history.length) {
+      const key = state.history.pop();
+      if (!state.votes[key]) continue;
+      const [x, y] = key.split('|');
+      const A = byId(x), B = byId(y);
+      if (!A || !B || A.paused || B.paused) continue; // skip votes involving paused projects
+      delete state.votes[key];
+      if (!queue) buildQueue();
+      if (current) queue.unshift(current);
+      current = Math.random() < .5 ? { a: x, b: y } : { a: y, b: x };
+      save();
+      render();
+      toast('Last vote undone');
+      return;
+    }
+    save();
+    render();
+  }
+
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ---------- Events ----------
+  document.querySelector('nav').addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]');
+    if (b) show(b.dataset.view);
+  });
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-goto]');
+    if (g) show(g.dataset.goto);
+  });
+
+  $('#addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#newName').value.trim();
+    if (!name) return;
+    state.projects.push({ id: uid(), name, desc: $('#newDesc').value.trim(), paused: false });
+    $('#newName').value = '';
+    $('#newDesc').value = '';
+    $('#newName').focus();
+    invalidateQueue();
+    save();
+    render();
+  });
+
+  $('#projectList').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const id = btn.closest('.project-item').dataset.id;
+    const p = byId(id);
+    switch (btn.dataset.act) {
+      case 'toggle':
+        p.paused = !p.paused;
+        invalidateQueue();
+        toast(p.paused ? `"${p.name}" paused` : `"${p.name}" resumed`);
+        break;
+      case 'edit': editingId = id; break;
+      case 'cancel': editingId = null; break;
+      case 'save': {
+        const row = btn.closest('.project-item');
+        const name = row.querySelector('.edit-name').value.trim();
+        if (!name) return;
+        p.name = name;
+        p.desc = row.querySelector('.edit-desc').value.trim();
+        editingId = null;
+        break;
+      }
+      case 'delete':
+        if (!confirm(`Delete "${p.name}"? Its votes will be removed as well.`)) return;
+        state.projects = state.projects.filter(x => x.id !== id);
+        Object.keys(state.votes).forEach(k => { if (k.split('|').includes(id)) delete state.votes[k]; });
+        state.history = state.history.filter(k => !k.split('|').includes(id));
+        invalidateQueue();
+        break;
+    }
+    save();
+    render();
+  });
+  $('#projectList').addEventListener('keydown', e => {
+    if (!e.target.matches('.edit-name, .edit-desc')) return;
+    if (e.key === 'Enter') e.target.closest('.project-item').querySelector('[data-act=save]').click();
+    if (e.key === 'Escape') { editingId = null; render(); }
+  });
+
+  $('#compareBody').addEventListener('click', e => {
+    const c = e.target.closest('[data-pick]');
+    if (c) return vote(c.dataset.pick);
+    if (e.target.closest('#undoBtn')) undo();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (view !== 'compare' || e.target.matches('input')) return;
+    if (e.key === 'ArrowLeft' && current) { e.preventDefault(); vote(current.a); }
+    else if (e.key === 'ArrowRight' && current) { e.preventDefault(); vote(current.b); }
+    else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+  });
+
+  $('#showJournal').addEventListener('change', e => {
+    state.showJournal = e.target.checked;
+    save();
+    render();
+  });
+  $('#resetVotes').addEventListener('click', () => {
+    if (!confirm('Reset all votes? Your projects will be kept.')) return;
+    state.votes = {};
+    state.history = [];
+    invalidateQueue();
+    save();
+    render();
+    toast('All votes reset');
+  });
+  $('#exportPdf').addEventListener('click', () => {
+    toast('Choose "Save as PDF" in the print dialog');
+    setTimeout(() => window.print(), 300);
+  });
+
+  $('#exportJson').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'priority-matrix-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $('#importJsonBtn').addEventListener('click', () => $('#importJson').click());
+  $('#importJson').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    file.text().then(txt => {
+      const s = JSON.parse(txt);
+      if (!s || !Array.isArray(s.projects)) throw new Error();
+      if (!confirm('Replace your current data with this backup?')) return;
+      state = { projects: s.projects, votes: s.votes || {}, history: s.history || [], showJournal: !!s.showJournal };
+      invalidateQueue();
+      save();
+      render();
+      toast('Backup restored');
+    }).catch(() => alert('This file is not a valid Priority Matrix backup.'))
+      .finally(() => { e.target.value = ''; });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
